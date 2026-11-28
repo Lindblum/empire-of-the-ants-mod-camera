@@ -1,0 +1,15 @@
+# Build output
+dist/
+native/obj/
+__pycache__/
+*.pyc
+
+# Third-party binaries (UE4SS release)
+third_party/
+
+# Per-user settings written by the mod at runtime
+mod/SBS3D/settings.ini
+
+.vs/
+*.user
+.claude/settings.local.json
