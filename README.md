@@ -1,6 +1,6 @@
 # Empire of the Ants – Camera Modes & 3D
 
-UE4SS mods for how the game looks: half side-by-side stereo 3D (for 3D TVs, projectors and VR players in SBS mode), a 1st person camera, and readable hub marker names.
+UE4SS mods for how the game looks and draws: half side-by-side stereo 3D (for 3D TVs, projectors and VR players in SBS mode), a 1st person camera, readable hub marker names, and a frame rate cap while paused.
 
 ## Features
 
@@ -10,6 +10,7 @@ UE4SS mods for how the game looks: half side-by-side stereo 3D (for 3D TVs, proj
   - Upside down, turning and looking up/down are swapped so they match the view.
   - The mod also makes zooming out as fast as zooming in.
   - With 3D on, what's straight ahead (within `FirstPersonConvergence`) sits at screen depth.
+- **Pause throttle (`PauseThrottle`):** caps the frame rate at 30 while the game is paused, so the pause menu doesn't run the GPU at full load. It caps the game's own frame limiter as well as `t.MaxFPS`, and puts both back on resume.
 - **Hub labels (`HubLabels`):** in hubs, a targeted marker's title names the mission the quest giver starts, or what the NPC talks about, instead of a generic title. The names match the interactive maps. `Scripts\hub_label_data.lua` is generated from the game data by `research/scripts/gen_hub_labels.py` in the mod collection repo.
 
 ## Install
@@ -17,7 +18,7 @@ UE4SS mods for how the game looks: half side-by-side stereo 3D (for 3D TVs, proj
 1. Extract `EotA-CameraModes3D-<version>-with-UE4SS.zip` into the game folder, the one with `Empire.exe` (Steam → **Manage** → **Browse local files**). This zip includes UE4SS with its sample mods off. If you already have UE4SS, use `EotA-CameraModes3D-<version>.zip` instead.
 2. Turn on **Options → Video → 3D** (or press **F8**), then set your display to half SBS.
 
-No launch options are needed. **Uninstall:** delete `Empire\Binaries\Win64\ue4ss\Mods\SBS3D`, `...\Mods\FirstPersonCamera` and `...\Mods\HubLabels`. The mods don't change any game files.
+No launch options are needed. **Uninstall:** delete `Empire\Binaries\Win64\ue4ss\Mods\SBS3D`, `...\Mods\FirstPersonCamera`, `...\Mods\HubLabels` and `...\Mods\PauseThrottle`. The mods don't change any game files.
 
 ## Settings
 
@@ -37,7 +38,7 @@ The 1st person settings are the constants at the top of `FirstPersonCamera\Scrip
 
 ## Status
 
-- 1st person and hub labels: in use since the mod collection, unchanged here.
+- 1st person, hub labels and pause throttle: in use since the mod collection. Pause throttle is unchanged here.
 - 3D: ported from the Squirrel With A Gun mod (UE 5.2) to this game's UE 5.4. Every byte pattern was checked against the game's executable and matches exactly once, but it hasn't been run in game yet.
 
 ## How it works and building
@@ -51,4 +52,4 @@ native\build.cmd                    # builds mod\SBS3D\native\sbs3d.dll (needs V
 powershell -File tools\package.ps1  # builds the dist\ ZIPs and installs the mods (-NoInstall to skip installing)
 ```
 
-`package.ps1` never closes the game: if it's running, it doesn't install. Logs are in `ue4ss\UE4SS.log` (lines tagged `[SBS3D]`, `[FirstPersonCamera]` and `[HubLabels]`) and `Mods\SBS3D\native\sbs3d.log`. Setting `DEV = true` in `SBS3D\Scripts\main.lua` logs the stereo status every 10 s.
+`package.ps1` never closes the game: if it's running, it doesn't install. Logs are in `ue4ss\UE4SS.log` (lines tagged `[SBS3D]`, `[FirstPersonCamera]`, `[HubLabels]` and `[PauseThrottle]`) and `Mods\SBS3D\native\sbs3d.log`. Setting `DEV = true` in `SBS3D\Scripts\main.lua` logs the stereo status every 10 s.

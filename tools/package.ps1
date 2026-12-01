@@ -8,7 +8,7 @@ $version = "1.0.0"
 $name = "EotA-CameraModes3D"
 $game = "C:\Program Files (x86)\Steam\steamapps\common\Empire of the Ants"
 $win64 = "Empire\Binaries\Win64"
-$mods = @("SBS3D", "FirstPersonCamera", "HubLabels")
+$mods = @("SBS3D", "FirstPersonCamera", "HubLabels", "PauseThrottle")
 
 cmd /c "`"$root\native\build.cmd`"" 2>&1 | Where-Object { $_ -notmatch 'vswhere|operable program' }
 if ($LASTEXITCODE -ne 0) { throw "build failed" }

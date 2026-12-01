@@ -190,9 +190,16 @@ local function guessIndex(c)
 end
 
 local function apply(c, step)
+    local arm, focus = step.arm, step.focus
+    if step.fp and HEAD_CAMERA then
+        -- The head camera does the viewing, so the game's camera aims for the next step, the
+        -- closest distance; pressAgain then makes it go there (see "Exit from first person").
+        local nxt = state.cycle[state.index % #state.cycle + 1]
+        arm, focus = nxt.arm, nxt.focus
+    end
     for i = 1, 3 do
-        c["ArmLength" .. i] = step.arm
-        c["FocusOffset" .. i] = step.focus
+        c["ArmLength" .. i] = arm
+        c["FocusOffset" .. i] = focus
     end
     if step.fp then
         c.HidePawnWhenTooClose = true
@@ -267,8 +274,14 @@ local function onPress(c)
     end
     state.index = state.index % #state.cycle + 1
     local step = state.cycle[state.index]
+    if state.fp and not step.fp then
+        local r = viewParts(c)
+        local okD, d = pcall(distance, r.comp, r.ant)
+        log(string.format("leaving first person: game camera at %s cm", okD and string.format("%.0f", d) or "?"))
+    end
     local ok, err = pcall(apply, c, step)
     state.fp = ok and step.fp or false
+    state.pressAgain = state.fp and HEAD_CAMERA
     if ok then
         log("camera distance -> " .. (step.fp and "first person" or tostring(step.arm)))
         scheduleDistanceLog(c, step.fp and "first person" or tostring(step.arm))
@@ -601,6 +614,15 @@ local function startHead(c)
         src, eye.X, eye.Y, eye.Z, how, yaw, tostring(cam.CameraComponent.FieldOfView)))
 end
 
+-- The head camera broke: turn it off for the session and, if in first person, fall back to the
+-- game's own camera pulled in close (apply uses the near-zero arm once HEAD_CAMERA is off).
+local function headFailed(c, err)
+    log("head camera error (turned off): " .. tostring(err))
+    HEAD_CAMERA = false
+    stopHead()
+    if state.fp and valid(c) then pcall(apply, c, state.cycle[state.index]) end
+end
+
 -- Called from the poll loop: keep the head camera in line with the first-person setting.
 local function keepHead(c, pc)
     if not HEAD_CAMERA then return end
@@ -608,18 +630,58 @@ local function keepHead(c, pc)
     if rig and not (valid(rig.cam) and valid(rig.arm) and valid(rig.pawn)) then rig = nil end
     if want and not rig then
         local ok, err = pcall(startHead, c)
-        if not ok then log("head camera error (turned off): " .. tostring(err)) HEAD_CAMERA = false stopHead() end
+        if not ok then headFailed(c, err) end
     elseif not want and rig then
         stopHead()
     elseif rig then
         local ok, err = pcall(updateHead, c)
-        if not ok then log("head camera error (turned off): " .. tostring(err)) HEAD_CAMERA = false stopHead() return end
+        if not ok then headFailed(c, err) return end
         -- If something else took the view (a cutscene, a menu camera), leave it be; if the view
         -- went back to the ant itself, take it again.
         local okV, vt = pcall(function() return pc and pc:GetViewTarget() end)
         if okV and valid(vt) and vt:GetAddress() == rig.pawn:GetAddress() then
             pc:SetViewTargetWithBlend(rig.cam, 0, 0, 0, false)
         end
+    end
+end
+
+---------------------------------------------------------------------------------------------
+-- Exit from first person. The game's camera only moves to a new distance when the game's own
+-- Camera distance action fires: writing ArmLength1-3 alone leaves it where it is. So on entering
+-- first person, once the key is released, inject one press of that action: the game's camera
+-- then travels to the closest distance behind the head view, and leaving first person eases out
+-- from the head to there, instead of zooming in from wherever the camera was.
+local LOOKAT_DIST_ACTION = "/Game/Data/Input/IA_PlayerLookatDist.IA_PlayerLookatDist"
+local injectBroken = false
+
+local function pressGameToggle()
+    local action = StaticFindObject(LOOKAT_DIST_ACTION)
+    local sub = FindFirstOf("EnhancedInputLocalPlayerSubsystem")
+    if not (valid(action) and valid(sub)) then
+        return false, "no " .. (valid(action) and "input subsystem" or "camera distance action")
+    end
+    sub:InjectInputVectorForAction(action, { X = 1.0, Y = 0.0, Z = 0.0 }, {}, {})
+    return true
+end
+
+local function anyKeyDown()
+    for _, key in ipairs(KEYS) do if state.down[key] then return true end end
+    return false
+end
+
+local function tickPressAgain(c)
+    if not (state.pressAgain and state.fp and valid(c)) or anyKeyDown() then return end
+    state.pressAgain = false
+    if injectBroken then return end
+    local r = viewParts(c)
+    local okD, d = pcall(distance, r.comp, r.ant)
+    local ok, res, why = pcall(pressGameToggle)
+    if ok and res then
+        log(string.format("first person: pressed the game's camera distance (camera at %s cm, aiming for %s)",
+            okD and string.format("%.0f", d) or "?", tostring(c.ArmLength1)))
+    else
+        injectBroken = true
+        log("first person: could not press the game's camera distance (off): " .. tostring(ok and why or res))
     end
 end
 
@@ -636,6 +698,7 @@ local function poll()
             state.down[key] = isDown
         end
         keepHead(c, pc)
+        tickPressAgain(c)
         tickDistanceLog(c)
     end)
     if not ok then log("error: " .. tostring(err)) end
